@@ -4,6 +4,7 @@ import {afterEach,describe,expect,it,vi} from 'vitest'
 import {MarketOverview} from './MarketOverview'
 import {ExperienceHub} from './ExperienceHub'
 import {ReadingChart} from './ReadingChart'
+import fixedNov20 from './stFixedNov20.json'
 import {marketReading,learningReading} from './test/readingFixtures'
 
 const latestPrice:NonNullable<typeof marketReading.latest_price>={availability:'available',as_of:'2026-11-05',headline:'大盘风险仍偏高，短期压力尚在',stance:'弱势判断',summary:'新收盘仍弱，短线反弹未变成近月回升。',metrics:{day_change_pct:-2,five_day_change_pct:3,twenty_day_change_pct:-8},reason:{title:'先看最新的价格方向',text:'新收盘的价格依据。',source_label:'最新收盘原始来源',source_url:'https://www.csindex.com.cn/latest'}}
@@ -16,6 +17,7 @@ describe('trader reading pages',()=>{
     render(<MemoryRouter><MarketOverview/></MemoryRouter>)
     expect(await screen.findByRole('heading',{name:marketReading.headline})).toBeVisible()
     expect(screen.getByText('收盘数据截至 2026-11-04')).toBeVisible()
+    expect(screen.getByText(/按钮只重新核对已保存资料/)).toHaveTextContent('不采集新行情或新公告')
     expect(screen.getByRole('img',{name:/大盘与ST走势比较/})).toBeVisible()
     const disclosure=screen.getByText('怎么看份额、价格和净流入流出？').closest('details')!
     expect(disclosure.open).toBe(false)
@@ -32,7 +34,9 @@ describe('trader reading pages',()=>{
     expect(await screen.findByText('上涨股票占比（2026-11-20）')).toBeVisible()
     expect(screen.getByText('上涨股票占比（2026-11-20）').parentElement).toHaveTextContent('5.7%')
     expect(screen.getByText(/有成交的5216只股票中/)).toBeVisible()
-    expect(screen.getByText(/ST同窗参考截至2026-11-04/)).toBeVisible()
+    expect(screen.getByText(/下方旧ST走势图截至2026-11-04/)).toBeVisible()
+    expect(screen.getByText(/冻结同窗复盘另截至2026-11-19/)).toBeVisible()
+    expect(screen.getByText(/冻结同窗复盘另截至/)).toHaveTextContent('不是实时更新')
     expect(screen.getByRole('img',{name:/大盘与ST走势比较/})).toBeVisible()
   })
   it('connects historical judgment, later price and review, and filters methods by category',async()=>{
@@ -76,9 +80,9 @@ describe('trader reading pages',()=>{
     const request=serve({...marketReading,latest_price:latestPrice})
     render(<MemoryRouter><MarketOverview/></MemoryRouter>)
     await screen.findByRole('heading',{name:latestPrice.headline})
-    await waitFor(()=>expect(screen.getByRole('button',{name:'刷新判断'})).not.toBeDisabled())
+    await waitFor(()=>expect(screen.getByRole('button',{name:'核对已存资料'})).not.toBeDisabled())
     request.mockImplementation(async()=>new Response(JSON.stringify({availability:'available',data:marketReading,refresh:{in_progress:false,last_error:null}}),{status:200}))
-    fireEvent.click(screen.getByRole('button',{name:'刷新判断'}))
+    fireEvent.click(screen.getByRole('button',{name:'核对已存资料'}))
     expect(await screen.findByText('收盘数据截至 2026-11-04')).toBeVisible()
     expect(screen.queryByRole('heading',{name:latestPrice.headline})).not.toBeInTheDocument()
   })
@@ -132,9 +136,9 @@ describe('trader reading pages',()=>{
     const request=serve(marketReading)
     render(<MemoryRouter><MarketOverview/></MemoryRouter>)
     await screen.findByRole('heading',{name:marketReading.headline})
-    await waitFor(()=>expect(screen.getByRole('button',{name:'刷新判断'})).not.toBeDisabled())
+    await waitFor(()=>expect(screen.getByRole('button',{name:'核对已存资料'})).not.toBeDisabled())
     request.mockRejectedValue(new Error('连接中断'))
-    fireEvent.click(screen.getByRole('button',{name:'刷新判断'}))
+    fireEvent.click(screen.getByRole('button',{name:'核对已存资料'}))
     expect(await screen.findByRole('alert')).toHaveTextContent('保留上次判断')
     expect(screen.getByRole('heading',{name:marketReading.headline})).toBeVisible()
   })
@@ -169,5 +173,14 @@ describe('trader reading pages',()=>{
     expect(visibleJudgment[0]).toBeVisible()
     expect(screen.getByRole('heading',{name:'需要结合新资料再复盘'})).toBeVisible()
     expect(request.mock.calls.every(([url,options])=>(/\/workbench\/(learning|swing|history|st-regime)/.test(String(url))||String(url)==='/api/v1/research/identity-corrections')&&!options?.body)).toBe(true)
+  })
+
+  it('exposes the official fixed-cohort one-day comparison only with its matching market source',async()=>{
+   serve({...marketReading,latest_price:{...latestPrice,as_of:'2026-11-20',source_digest:fixedNov20.benchmark_source_digest}})
+   render(<MemoryRouter><MarketOverview/></MemoryRouter>)
+   const question=await screen.findByText('11月20日，固定ST旧样本是否跟着大盘下跌？')
+   fireEvent.click(question)
+   expect(screen.getByText(/固定7月3日的150只旧样本中/)).toBeVisible()
+   expect(screen.getByText(/不能用一天的相对少跌/)).toBeVisible()
   })
 })

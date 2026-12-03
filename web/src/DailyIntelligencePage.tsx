@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react'
 import {AlertTriangle,ArrowUpRight,CalendarDays,CircleDot,FileText,RefreshCw,ScanSearch} from 'lucide-react'
+import {useSearchParams} from 'react-router-dom'
 import {getDailyIntelligence} from './api'
 import type {DailyIntelligence} from './types'
 
@@ -14,11 +15,13 @@ function Status({value}:{value:string}){
 }
 
 export function DailyIntelligencePage(){
+  const [search]=useSearchParams()
+  const day=search.get('day')??undefined
   const [payload,setPayload]=useState<DailyIntelligence|null>(null)
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(true)
-  const load=()=>{setBusy(true);setError('');getDailyIntelligence().then(setPayload).catch(()=>setError('每日数据尚未准备好，请先完成维护运行。')).finally(()=>setBusy(false))}
-  useEffect(load,[])
+  const load=()=>{setBusy(true);setError('');getDailyIntelligence(day).then(setPayload).catch(()=>setError('每日数据尚未准备好，请先完成维护运行。')).finally(()=>setBusy(false))}
+  useEffect(load,[day])
   if(busy)return <div className="daily-page daily-loading"><RefreshCw className="spin"/>正在汇总正式公告与活动事实…</div>
   if(error||!payload)return <div className="daily-page"><div className="daily-empty"><AlertTriangle/><h1>每日观察暂不可用</h1><p>{error}</p><button onClick={load}>重新读取</button></div></div>
   return <div className="daily-page">

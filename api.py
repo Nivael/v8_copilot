@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import json
 import sqlite3
+from datetime import date
 from collections.abc import Iterator
 from pathlib import Path as FilePath
 from uuid import uuid4
@@ -515,6 +516,12 @@ def get_learning_status() -> dict[str, object]:
 @app.get("/api/v1/market-risk/status")
 def get_market_risk_status() -> dict[str, object]:
     return build_market_risk_status()
+
+
+@app.get('/api/v1/workbench/st-brief')
+def get_st_brief(day: date | None = None) -> dict[str, object]:
+    from st_brief import get_brief
+    return get_brief(day.isoformat() if day else None)
 
 
 @app.get('/api/v1/workbench/market')

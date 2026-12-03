@@ -1,4 +1,5 @@
 import {render,screen} from '@testing-library/react'
+import {MemoryRouter} from 'react-router-dom'
 import {afterEach,describe,expect,it,vi} from 'vitest'
 import {DailyIntelligencePage} from './DailyIntelligencePage'
 
@@ -6,7 +7,7 @@ describe('DailyIntelligencePage',()=>{
   afterEach(()=>vi.restoreAllMocks())
 
   it('keeps the frozen section order and labels shadow as non-trading research',async()=>{
-    vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(JSON.stringify({
+    const fetch = vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(JSON.stringify({
       contract_version:'p7_daily_intelligence_v1',as_of:'2026-09-03',
       checked_through:{market_activity:'2026-09-03',announcements:'2026-09-03',linkage:'2026-09-03'},
       release_status:{p7a_announcements:'descriptive',p7b_activity:'shadow',p7c_linkage:'shadow'},
@@ -19,7 +20,7 @@ describe('DailyIntelligencePage',()=>{
       risk_notice:'异常量价只表示相对历史的交易活跃变化，不证明资金主体、方向、内幕信息或未来收益。',
     }),{status:200}))
 
-    render(<DailyIntelligencePage/>)
+    render(<MemoryRouter initialEntries={['/daily?day=2026-09-03']}><DailyIntelligencePage/></MemoryRouter>)
     const headings=await screen.findAllByRole('heading',{level:2})
     expect(headings.map(item=>item.textContent)).toEqual([
       '硬状态变化','重点公告','异常交易活跃','联动研究队列','持续观察',
@@ -27,5 +28,6 @@ describe('DailyIntelligencePage',()=>{
     expect(screen.getAllByText('影子观察')).toHaveLength(2)
     expect(screen.getByText(/不证明资金主体/)).toBeInTheDocument()
     expect(screen.getByText(/先排查信息缺口/)).toBeInTheDocument()
+    expect(fetch.mock.calls[0][0]).toBe('/api/v1/p7/daily?as_of=2026-09-03')
   })
 })

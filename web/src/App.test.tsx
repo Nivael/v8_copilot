@@ -6,15 +6,20 @@ import {App} from './App'
 describe('App',()=>{
   afterEach(()=>{cleanup();vi.restoreAllMocks()})
 
-  it('opens the market reading with exactly two primary tabs and no research composer',async()=>{
-    vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(JSON.stringify({availability:'warming',refresh:{in_progress:false,last_error:null}}),{status:200}))
+  it('opens the brief and keeps market history and research accessible',async()=>{
+    vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(JSON.stringify({
+      version:'st_brief_v1', mode:'unavailable', date:'2026-12-03', today:'2026-12-03',
+      stocks:[], dates:[], events:[], market:null,
+      coverage:{prices:'缺少活动快照',events:'缺少公告覆盖'},
+    }),{status:200}))
     render(<MemoryRouter initialEntries={['/']}><App/></MemoryRouter>)
-    expect(await screen.findByRole('heading',{name:'市场判断',level:1})).toBeInTheDocument()
+    expect(await screen.findByRole('heading',{name:'ST 收盘简报',level:1})).toBeInTheDocument()
+    expect(await screen.findByText('缺少活动快照')).toBeInTheDocument()
     const nav=document.querySelector('nav')!
-    expect(Array.from(nav.querySelectorAll('a')).map(a=>a.textContent)).toEqual(['市场判断','跟踪与经验'])
+    expect(Array.from(nav.querySelectorAll('a')).map(a=>a.textContent)).toEqual(['收盘简报','市场回顾','跟踪与经验'])
     expect(screen.queryByRole('textbox',{name:'研究问题'})).not.toBeInTheDocument()
     expect(screen.queryByRole('link',{name:/研究问答/})).not.toBeInTheDocument()
-    expect(vi.mocked(fetch).mock.calls.every(([url])=>String(url).includes('/workbench/market'))).toBe(true)
+    expect(vi.mocked(fetch).mock.calls.every(([url])=>String(url).includes('/workbench/st-brief'))).toBe(true)
   })
 
   it('keeps a submitted compatibility question and its completed answer on the legacy page',async()=>{
@@ -49,7 +54,7 @@ describe('App',()=>{
     expect(fetchMock.mock.calls).toHaveLength(1)
     const request=JSON.parse(String(fetchMock.mock.calls[0][1]?.body))
     expect(request.object).toEqual({kind:'stock',ref:'000033'})
-    expect(Array.from(document.querySelectorAll('nav a')).map(a=>a.textContent)).toEqual(['市场判断','跟踪与经验'])
+    expect(Array.from(document.querySelectorAll('nav a')).map(a=>a.textContent)).toEqual(['收盘简报','市场回顾','跟踪与经验'])
   })
 
   it('resolves a non-episode announcement deep link into a dossier detail focus',async()=>{
